@@ -39,7 +39,7 @@
           <i data-lucide="shield-check" class="w-7 h-7"></i>
         </div>
         <h1 class="text-xl font-extrabold text-slate-900">Akses Admin</h1>
-        <p class="text-xs text-slate-500 mt-1">Kelola presensi, aktivitas harian, akun login petugas &amp; lokasi kantor.</p>
+        <p class="text-xs text-slate-500 mt-1">Kelola presensi, aktivitas harian + foto, akun login petugas &amp; lokasi kantor.</p>
       </div>
 
       <form id="pin-form" class="mt-6 space-y-4">
@@ -197,7 +197,7 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 2: AKTIVITAS HARIAN ==================== -->
+      <!-- ==================== TAB 2: AKTIVITAS HARIAN + FOTO ==================== -->
       <section id="tab-activities" class="hidden space-y-5">
         <div class="no-print bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -234,6 +234,7 @@
                   <th class="px-4 py-3.5">Petugas</th>
                   <th class="px-4 py-3.5">Area / Lokasi</th>
                   <th class="px-4 py-3.5">Pekerjaan / Aktivitas</th>
+                  <th class="px-4 py-3.5">Foto</th>
                   <th class="px-4 py-3.5">Status</th>
                   <th class="no-print px-4 py-3.5 text-right">Aksi</th>
                 </tr>
@@ -244,7 +245,7 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 3: AKUN PETUGAS (NO HP & PIN) ==================== -->
+      <!-- ==================== TAB 3: AKUN PETUGAS ==================== -->
       <section id="tab-staff" class="hidden space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
           <div>
@@ -278,8 +279,6 @@
 
       <!-- ==================== TAB 4: PENGATURAN KANTOR & SHEETS ==================== -->
       <section id="tab-settings" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-        <!-- Pengaturan Kantor -->
         <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
           <h2 class="text-base font-extrabold text-slate-900">Pengaturan Lokasi Kantor &amp; Keamanan</h2>
           <p class="text-xs text-slate-500 mt-1">Berlaku langsung untuk seluruh dashboard petugas.</p>
@@ -342,11 +341,10 @@
           </form>
         </div>
 
-        <!-- Koneksi Google Sheets -->
         <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
           <div>
-            <h2 class="text-base font-extrabold text-slate-900">Integrasi Google Sheets (Apps Script v2)</h2>
-            <p class="text-xs text-slate-500 mt-1">Pastikan <code>Code.gs</code> sudah diperbarui ke versi v2 dan di-deploy sebagai versi baru.</p>
+            <h2 class="text-base font-extrabold text-slate-900">Integrasi Google Sheets &amp; Drive (Apps Script v3)</h2>
+            <p class="text-xs text-slate-500 mt-1">Foto aktivitas tersimpan otomatis di folder Drive <strong>Foto Aktivitas Presensi CS</strong> dan tampil langsung di tab <strong>Aktivitas</strong> Google Sheets.</p>
           </div>
 
           <div id="sheets-source-info" class="rounded-xl p-3.5 border text-xs leading-relaxed"></div>
@@ -375,6 +373,33 @@
       </section>
 
     </main>
+  </div>
+
+  <!-- ==================== MODAL PREVIEW FOTO AKTIVITAS ==================== -->
+  <div id="admin-photo-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl animate-pop">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-100">
+        <div class="min-w-0">
+          <div id="apm-title" class="text-sm font-extrabold text-slate-900 truncate">Foto Aktivitas</div>
+          <div id="apm-sub" class="text-xs text-slate-500 truncate"></div>
+        </div>
+        <button id="btn-close-apm" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="bg-slate-950 flex items-center justify-center max-h-[65vh] overflow-hidden">
+        <img id="apm-img" src="" alt="Foto aktivitas petugas" class="max-h-[65vh] w-auto object-contain" />
+      </div>
+      <div class="p-4 flex items-center justify-between gap-3 bg-slate-50">
+        <a id="apm-drive-link" href="#" target="_blank" rel="noopener" class="hidden inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 hover:underline">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+          <span>Buka Ukuran Penuh di Google Drive</span>
+        </a>
+        <button id="btn-close-apm-bottom" type="button" class="ml-auto px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">
+          Tutup
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- ==================== MODAL TAMBAH / EDIT AKUN PETUGAS ==================== -->
@@ -577,7 +602,7 @@
       const box = document.getElementById("sheets-source-info");
       if (src === "config") {
         box.className = "rounded-xl p-3.5 border bg-emerald-50 border-emerald-200 text-emerald-900 text-xs";
-        box.innerHTML = `<strong>Aktif Global (<code>config.js</code>):</strong> Semua perangkat petugas &amp; Admin otomatis terhubung ke Google Sheets.`;
+        box.innerHTML = `<strong>Aktif Global (<code>config.js</code>):</strong> Semua perangkat petugas &amp; Admin otomatis terhubung ke Google Sheets &amp; Drive.`;
       } else if (src === "local") {
         box.className = "rounded-xl p-3.5 border bg-amber-50 border-amber-200 text-amber-900 text-xs";
         box.innerHTML = `<strong>Aktif di Browser Ini Saja:</strong> Tempel baris <code>GOOGLE_SCRIPT_URL</code> ke file <code>config.js</code> di GitHub agar HP semua petugas ikut terhubung.`;
@@ -674,11 +699,18 @@
       const tbody = document.getElementById("activities-tbody");
       const rows = getFilteredActivities();
       if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-10 text-center text-slate-400">Belum ada catatan aktivitas harian sesuai filter.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-10 text-center text-slate-400">Belum ada catatan aktivitas harian sesuai filter.</td></tr>`;
         return;
       }
       tbody.innerHTML = rows.map((a) => {
         const cls = a.status === "Selesai" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800";
+        const thumbSrc = a.photoThumbUrl || a.photoUrl || "";
+        const photoCell = thumbSrc
+          ? `<button type="button" onclick="openAdminPhoto('${Core.escapeHtml(a.id)}')" title="Lihat Foto" class="group relative inline-block w-12 h-12 rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+               <img src="${Core.escapeHtml(thumbSrc)}" alt="Foto" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition" />
+             </button>`
+          : `<span class="text-xs text-slate-300">-</span>`;
+
         return `
           <tr class="hover:bg-slate-50/80">
             <td class="px-4 py-3.5 whitespace-nowrap">
@@ -694,6 +726,7 @@
               <div class="font-semibold text-slate-800">${Core.escapeHtml(a.task)}</div>
               ${a.note ? `<div class="text-xs text-slate-500 mt-0.5">${Core.escapeHtml(a.note)}</div>` : ""}
             </td>
+            <td class="px-4 py-3.5 whitespace-nowrap">${photoCell}</td>
             <td class="px-4 py-3.5 whitespace-nowrap">
               <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-bold ${cls}">${Core.escapeHtml(a.status)}</span>
             </td>
@@ -772,6 +805,31 @@
     }
 
     /* ==================== HANDLERS GLOBAL ==================== */
+    window.openAdminPhoto = function (id) {
+      const a = adminState.activities.find((x) => String(x.id) === String(id));
+      if (!a) return;
+      const src = a.photoThumbUrl || a.photoUrl;
+      if (!src) return;
+      document.getElementById("apm-title").textContent = `${a.name} — ${a.area}`;
+      document.getElementById("apm-sub").textContent = `${a.task} (${Core.formatDateIndonesian(a.date)} ${a.time})`;
+      document.getElementById("apm-img").src = src;
+
+      const link = document.getElementById("apm-drive-link");
+      if (a.photoUrl && a.photoUrl.startsWith("http")) {
+        link.href = a.photoUrl;
+        link.classList.remove("hidden");
+      } else {
+        link.classList.add("hidden");
+      }
+      document.getElementById("admin-photo-modal").classList.remove("hidden");
+      lucide.createIcons();
+    };
+
+    function closeAdminPhotoModal() {
+      document.getElementById("admin-photo-modal").classList.add("hidden");
+      document.getElementById("apm-img").src = "";
+    }
+
     window.toggleRevealPin = function (id) {
       adminState.revealedPins[id] = !adminState.revealedPins[id];
       renderStaffTable();
@@ -850,7 +908,7 @@
     };
 
     window.handleDeleteActivity = async function (id) {
-      if (!confirm("Hapus data aktivitas harian ini?")) return;
+      if (!confirm("Hapus data aktivitas harian ini beserta fotonya?")) return;
       try {
         await Core.adminDeleteActivity(adminState.pin, id);
         adminState.activities = adminState.activities.filter((a) => String(a.id) !== String(id));
@@ -862,6 +920,12 @@
     };
 
     /* ==================== EVENT LISTENERS ==================== */
+    document.getElementById("btn-close-apm").addEventListener("click", closeAdminPhotoModal);
+    document.getElementById("btn-close-apm-bottom").addEventListener("click", closeAdminPhotoModal);
+    document.getElementById("admin-photo-modal").addEventListener("click", (e) => {
+      if (e.target.id === "admin-photo-modal") closeAdminPhotoModal();
+    });
+
     document.getElementById("pin-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const inputPin = document.getElementById("pin-input").value.trim();
@@ -1009,7 +1073,7 @@
       }
     });
 
-    // Export CSV Presensi
+    // Export CSV
     function downloadCsv(filename, headers, rowsArray) {
       const lines = [headers.join(",")];
       rowsArray.forEach((arr) => {
@@ -1040,8 +1104,8 @@
       if (!rows.length) return showToast("Tidak ada data aktivitas untuk diekspor.", "error");
       downloadCsv(
         `aktivitas-harian-cs-${Core.getLocalISODate()}.csv`,
-        ["ID", "Tanggal", "Jam", "No HP", "Nama Petugas", "Area", "Aktivitas", "Status", "Catatan"],
-        rows.map((a) => [a.id, a.date, a.time, a.phone || "", a.name, a.area, a.task, a.status, a.note || ""])
+        ["ID", "Tanggal", "Jam", "No HP", "Nama Petugas", "Area", "Aktivitas", "Status", "Catatan", "Link Foto"],
+        rows.map((a) => [a.id, a.date, a.time, a.phone || "", a.name, a.area, a.task, a.status, a.note || "", (a.photoUrl && a.photoUrl.startsWith("http")) ? a.photoUrl : ""])
       );
       showToast("CSV Aktivitas diunduh.", "success");
     });
@@ -1110,12 +1174,12 @@
     document.getElementById("btn-test-save-url").addEventListener("click", async () => {
       const url = document.getElementById("gas-url-input").value.trim();
       if (!url) return showToast("Masukkan URL Web App terlebih dahulu.", "error");
-      showToast("Mengetes koneksi ke Google Sheets v2...", "info");
+      showToast("Mengetes koneksi ke Google Sheets v3...", "info");
       try {
         await Core.pingServer(url);
         Core.setLocalScriptUrl(url);
         await loadAdminData(adminState.pin, true);
-        showToast("Koneksi Google Sheets v2 berhasil!", "success");
+        showToast("Koneksi Google Sheets v3 berhasil!", "success");
       } catch (err) {
         showToast("Koneksi gagal: " + err.message, "error");
       }
