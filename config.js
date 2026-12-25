@@ -12,7 +12,7 @@
  * Otomatis HP semua petugas & layar Admin langsung terhubung.
  */
 
-const GOOGLE_SCRIPT_URL = ""; // Contoh: "https://script.google.com/macros/s/AKfycb.../exec"
+const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzERjcwagXnt_R5X_Y2mhMIBw0AWmohpMTNsfH4Ppzz5RAAWYjAEOOCinZMEgHr449Y4Q/exec"; // Contoh: "https://script.google.com/macros/s/AKfycb.../exec"
 
 /**
  * Pengaturan bawaan (dipakai saat pertama kali dibuka sebelum diubah di Admin)
