@@ -1,48 +1,44 @@
 /**
  * =====================================================================
- * KONFIGURASI UTAMA — PRESENSI CLEANING SERVICE
+ * KONFIGURASI UTAMA v2 — PRESENSI & DASHBOARD CLEANING SERVICE
  * =====================================================================
  * File ini dibaca bersama oleh:
- *  - index.html (Halaman Petugas)
- *  - admin.html (Halaman Admin)
+ *  - index.html (Login & Dashboard Petugas)
+ *  - admin.html (Panel Admin)
  *
- * CARA SAMBUNG KE GOOGLE SHEETS (NANTI):
- * Cukup tempel URL Web App Google Apps Script Anda di antara tanda kutip
- * pada variabel GOOGLE_SCRIPT_URL di bawah ini, lalu Commit di GitHub.
- * Otomatis HP semua petugas & layar Admin langsung terhubung.
+ * CARA SAMBUNG KE GOOGLE SHEETS:
+ * Tempel URL Web App Google Apps Script Anda (berakhiran /exec) di antara
+ * tanda kutip pada GOOGLE_SCRIPT_URL di bawah ini, lalu Commit di GitHub.
  */
 
 const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzERjcwagXnt_R5X_Y2mhMIBw0AWmohpMTNsfH4Ppzz5RAAWYjAEOOCinZMEgHr449Y4Q/exec"; // Contoh: "https://script.google.com/macros/s/AKfycb.../exec"
 
 /**
- * Pengaturan bawaan (dipakai saat pertama kali dibuka sebelum diubah di Admin)
+ * Pengaturan & Akun Bawaan (hanya dipakai jika Mode Lokal / belum konek Sheets)
  */
 const DEFAULT_SETTINGS = {
   officeName: "Kantor Pusat",
   officeLat: -8.650000,
   officeLng: 115.212629,
-  maxRadius: 1000, // dalam meter (1000 meter = 1 Km)
+  maxRadius: 1000, // meter (1000m = 1 Km)
   adminPin: "1234",
   enableSimulation: true
 };
 
 const DEFAULT_STAFF = [
-  "Budi Santoso",
-  "Siti Rahayu",
-  "Agus Pratama",
-  "Dewi Lestari",
-  "Hendra Wijaya"
+  { id: "STF-001", name: "Budi Santoso", phone: "081200000001", pin: "1234", area: "Shift Pagi - Lantai 1", status: "Aktif" },
+  { id: "STF-002", name: "Siti Rahayu", phone: "081200000002", pin: "1234", area: "Shift Pagi - Lantai 2", status: "Aktif" },
+  { id: "STF-003", name: "Agus Pratama", phone: "081200000003", pin: "1234", area: "Shift Siang - Lobi", status: "Aktif" }
 ];
 
-/**
- * Modul Inti Bersama (LocalStorage + Sinkronisasi Google Sheets)
- */
 window.PresensiCore = (function () {
   const KEYS = {
-    RECORDS: "presensi_cs_records_v2",
-    STAFF: "presensi_cs_staff_v2",
-    SETTINGS: "presensi_cs_settings_v2",
-    LOCAL_URL: "presensi_cs_gas_url_v2"
+    RECORDS: "presensi_cs_v2_records",
+    STAFF: "presensi_cs_v2_staff",
+    ACTIVITIES: "presensi_cs_v2_activities",
+    SETTINGS: "presensi_cs_v2_settings",
+    LOCAL_URL: "presensi_cs_v2_gas_url",
+    STAFF_SESSION: "presensi_cs_v2_staff_session"
   };
 
   function getConfigScriptUrl() {
@@ -60,13 +56,10 @@ window.PresensiCore = (function () {
   function setLocalScriptUrl(url) {
     try {
       const clean = (url || "").trim();
-      if (clean) {
-        localStorage.setItem(KEYS.LOCAL_URL, clean);
-      } else {
-        localStorage.removeItem(KEYS.LOCAL_URL);
-      }
+      if (clean) localStorage.setItem(KEYS.LOCAL_URL, clean);
+      else localStorage.removeItem(KEYS.LOCAL_URL);
     } catch (e) {
-      console.error("Gagal menyimpan URL lokal:", e);
+      console.error("Gagal simpan URL lokal:", e);
     }
   }
 
@@ -80,11 +73,33 @@ window.PresensiCore = (function () {
     return "none";
   }
 
+  function normalizePhone(raw) {
+    let digits = String(raw || "").replace(/\D/g, "");
+    if (!digits) return "";
+    if (digits.startsWith("62")) digits = "0" + digits.slice(2);
+    else if (digits.startsWith("8")) digits = "0" + digits;
+    return digits;
+  }
+
+  function formatPhoneDisplay(phone) {
+    const p = normalizePhone(phone);
+    if (p.length >= 10) {
+      return p.replace(/(\d{4})(\d{4})(\d+)/, "$1-$2-$3");
+    }
+    return p || "-";
+  }
+
   function getLocalISODate(dateObj = new Date()) {
     const y = dateObj.getFullYear();
     const m = String(dateObj.getMonth() + 1).padStart(2, "0");
     const d = String(dateObj.getDate()).padStart(2, "0");
     return `${y}-${m}-${d}`;
+  }
+
+  function getCurrentMonthKey(dateObj = new Date()) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+    return `${y}-${m}`;
   }
 
   function getLocalTimeString(dateObj = new Date()) {
@@ -108,6 +123,14 @@ window.PresensiCore = (function () {
     });
   }
 
+  function formatMonthIndonesian(ym) {
+    if (!ym || !String(ym).includes("-")) return ym || "-";
+    const parts = String(ym).split("-");
+    const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, 1);
+    if (isNaN(dt.getTime())) return ym;
+    return dt.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+  }
+
   function escapeHtml(str) {
     return String(str ?? "")
       .replace(/&/g, "&amp;")
@@ -117,7 +140,6 @@ window.PresensiCore = (function () {
       .replace(/'/g, "&#39;");
   }
 
-  // Rumus Haversine untuk menghitung jarak dua koordinat dalam meter
   function calculateDistance(lat1, lon1, lat2, lon2) {
     const R = 6371000;
     const toRad = (deg) => (deg * Math.PI) / 180;
@@ -125,10 +147,8 @@ window.PresensiCore = (function () {
     const dLon = toRad(lon2 - lon1);
     const a =
       Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(toRad(lat1)) *
-        Math.cos(toRad(lat2)) *
-        Math.sin(dLon / 2) *
-        Math.sin(dLon / 2);
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return Math.round(R * c);
   }
@@ -136,15 +156,13 @@ window.PresensiCore = (function () {
   function formatDistance(meters) {
     const num = Number(meters);
     if (isNaN(num)) return "-";
-    if (num >= 1000) {
-      return `${(num / 1000).toFixed(2).replace(".", ",")} km`;
-    }
+    if (num >= 1000) return `${(num / 1000).toFixed(2).replace(".", ",")} km`;
     return `${Math.round(num).toLocaleString("id-ID")} m`;
   }
 
-  function generateId() {
+  function generateId(prefix = "PRS") {
     const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
-    return `PRS-${Date.now().toString().slice(-6)}-${rand}`;
+    return `${prefix}-${Date.now().toString().slice(-6)}-${rand}`;
   }
 
   function normalizeSettings(raw) {
@@ -160,178 +178,383 @@ window.PresensiCore = (function () {
     return merged;
   }
 
-  function readLocalState() {
+  /* ==================== SESI PETUGAS ==================== */
+  function saveStaffSession(phone, pin, remember) {
+    const data = JSON.stringify({ phone: normalizePhone(phone), pin: String(pin).trim() });
+    try {
+      sessionStorage.setItem(KEYS.STAFF_SESSION, data);
+      if (remember) localStorage.setItem(KEYS.STAFF_SESSION, data);
+      else localStorage.removeItem(KEYS.STAFF_SESSION);
+    } catch (e) {}
+  }
+
+  function getStaffSession() {
+    try {
+      const raw = sessionStorage.getItem(KEYS.STAFF_SESSION) || localStorage.getItem(KEYS.STAFF_SESSION);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.phone && parsed.pin) return parsed;
+    } catch (e) {}
+    return null;
+  }
+
+  function clearStaffSession() {
+    try {
+      sessionStorage.removeItem(KEYS.STAFF_SESSION);
+      localStorage.removeItem(KEYS.STAFF_SESSION);
+    } catch (e) {}
+  }
+
+  /* ==================== LOCAL STORAGE DB (FALLBACK) ==================== */
+  function readLocalDB() {
     let records = [];
-    let staff = [...DEFAULT_STAFF];
+    let staff = DEFAULT_STAFF.map((s) => Object.assign({}, s));
+    let activities = [];
     let settings = normalizeSettings(DEFAULT_SETTINGS);
 
     try {
-      const rawRec = localStorage.getItem(KEYS.RECORDS);
-      if (rawRec) {
-        const parsed = JSON.parse(rawRec);
-        if (Array.isArray(parsed)) records = parsed;
-      }
-      const rawStaff = localStorage.getItem(KEYS.STAFF);
-      if (rawStaff) {
-        const parsed = JSON.parse(rawStaff);
-        if (Array.isArray(parsed)) staff = parsed;
-      }
-      const rawSet = localStorage.getItem(KEYS.SETTINGS);
-      if (rawSet) {
-        settings = normalizeSettings(JSON.parse(rawSet));
-      }
+      const r = localStorage.getItem(KEYS.RECORDS);
+      if (r) { const p = JSON.parse(r); if (Array.isArray(p)) records = p; }
+      const st = localStorage.getItem(KEYS.STAFF);
+      if (st) { const p = JSON.parse(st); if (Array.isArray(p)) staff = p; }
+      const ac = localStorage.getItem(KEYS.ACTIVITIES);
+      if (ac) { const p = JSON.parse(ac); if (Array.isArray(p)) activities = p; }
+      const se = localStorage.getItem(KEYS.SETTINGS);
+      if (se) settings = normalizeSettings(JSON.parse(se));
     } catch (e) {
       console.error("Gagal membaca localStorage:", e);
     }
 
-    return { records, staff, settings };
+    return { records, staff, activities, settings };
   }
 
-  function writeLocalState({ records, staff, settings }) {
+  function writeLocalDB(partial) {
     try {
-      if (Array.isArray(records)) {
-        localStorage.setItem(KEYS.RECORDS, JSON.stringify(records));
-      }
-      if (Array.isArray(staff)) {
-        localStorage.setItem(KEYS.STAFF, JSON.stringify(staff));
-      }
-      if (settings && typeof settings === "object") {
-        localStorage.setItem(KEYS.SETTINGS, JSON.stringify(normalizeSettings(settings)));
+      if (Array.isArray(partial.records)) localStorage.setItem(KEYS.RECORDS, JSON.stringify(partial.records));
+      if (Array.isArray(partial.staff)) localStorage.setItem(KEYS.STAFF, JSON.stringify(partial.staff));
+      if (Array.isArray(partial.activities)) localStorage.setItem(KEYS.ACTIVITIES, JSON.stringify(partial.activities));
+      if (partial.settings && typeof partial.settings === "object") {
+        localStorage.setItem(KEYS.SETTINGS, JSON.stringify(normalizeSettings(partial.settings)));
       }
     } catch (e) {
       console.error("Gagal menulis localStorage:", e);
     }
   }
 
-  async function loadAllData() {
-    const url = getActiveScriptUrl();
-    const localData = readLocalState();
-
-    if (!url) {
-      return { ...localData, mode: "local", synced: false };
-    }
-
-    try {
-      const sep = url.includes("?") ? "&" : "?";
-      const res = await fetch(`${url}${sep}action=getAll&_ts=${Date.now()}`, {
-        method: "GET",
-        cache: "no-store"
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      if (json.status === "error") throw new Error(json.message || "Error dari server");
-
-      const records = Array.isArray(json.records) ? json.records : localData.records;
-      const staff = Array.isArray(json.staff) && json.staff.length > 0 ? json.staff : localData.staff;
-      const settings = json.settings && Object.keys(json.settings).length > 0
-        ? normalizeSettings(json.settings)
-        : localData.settings;
-
-      writeLocalState({ records, staff, settings });
-      return { records, staff, settings, mode: "sheets", synced: true };
-    } catch (err) {
-      console.warn("Gagal sinkronisasi Google Sheets, fallback ke lokal:", err);
-      return { ...localData, mode: "sheets-error", synced: false, error: err.message };
-    }
-  }
-
-  async function postToSheets(payload, customUrl) {
+  async function postGas(payload, customUrl) {
     const url = (customUrl || getActiveScriptUrl() || "").trim();
-    if (!url) {
-      return { ok: true, mode: "local" };
-    }
+    if (!url) throw new Error("NO_GAS_URL");
 
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify(payload)
     });
-
-    if (!res.ok) {
-      throw new Error(`Server mengembalikan HTTP ${res.status}`);
-    }
+    if (!res.ok) throw new Error(`Server mengembalikan HTTP ${res.status}`);
 
     const text = await res.text();
-    let json = { status: "ok" };
+    let json;
     try {
       json = JSON.parse(text);
     } catch (e) {
-      // Beberapa deployment mengembalikan teks polos jika tidak diformat JSON
+      throw new Error("Respon server bukan JSON yang valid. Pastikan Code.gs sudah di-deploy versi terbaru.");
     }
     if (json.status === "error") {
-      throw new Error(json.message || "Gagal menyimpan ke Google Sheets");
+      throw new Error(json.message || "Terjadi kesalahan di server Google Sheets.");
     }
-    return { ok: true, mode: "sheets", data: json };
+    return json;
   }
 
-  async function addRecord(record) {
-    const state = readLocalState();
-    const newRecord = {
-      id: record.id || generateId(),
-      name: String(record.name || "").trim(),
-      date: record.date || getLocalISODate(),
-      time: record.time || getLocalTimeString(),
-      status: record.status || "Masuk",
-      lat: Number(record.lat),
-      lng: Number(record.lng),
-      distance: Math.round(Number(record.distance) || 0),
-      note: String(record.note || "").trim(),
-      isSimulated: Boolean(record.isSimulated)
-    };
-
-    const result = await postToSheets({ action: "addRecord", record: newRecord });
-    state.records.unshift(newRecord);
-    writeLocalState({ records: state.records });
-    return { record: newRecord, mode: result.mode };
-  }
-
-  async function updateRecord(record) {
-    const state = readLocalState();
-    const result = await postToSheets({ action: "updateRecord", record });
-    const idx = state.records.findIndex((r) => String(r.id) === String(record.id));
-    if (idx !== -1) {
-      state.records[idx] = record;
-    } else {
-      state.records.unshift(record);
-    }
-    writeLocalState({ records: state.records });
-    return { record, mode: result.mode };
-  }
-
-  async function deleteRecord(id) {
-    const state = readLocalState();
-    const result = await postToSheets({ action: "deleteRecord", id });
-    const filtered = state.records.filter((r) => String(r.id) !== String(id));
-    writeLocalState({ records: filtered });
-    return { id, mode: result.mode };
-  }
-
-  async function saveStaffList(staffList) {
-    const cleanList = [...new Set(staffList.map((s) => String(s).trim()).filter(Boolean))];
-    const result = await postToSheets({ action: "saveStaff", staff: cleanList });
-    writeLocalState({ staff: cleanList });
-    return { staff: cleanList, mode: result.mode };
-  }
-
-  async function saveSettings(settingsObj) {
-    const normalized = normalizeSettings(settingsObj);
-    const result = await postToSheets({ action: "saveSettings", settings: normalized });
-    writeLocalState({ settings: normalized });
-    return { settings: normalized, mode: result.mode };
-  }
-
-  async function testConnection(url) {
-    const clean = (url || "").trim();
-    if (!clean) throw new Error("URL Web App masih kosong.");
-    const sep = clean.includes("?") ? "&" : "?";
-    const res = await fetch(`${clean}${sep}action=getAll&_ts=${Date.now()}`, {
+  async function pingServer(customUrl) {
+    const url = (customUrl || getActiveScriptUrl() || "").trim();
+    if (!url) throw new Error("URL Web App masih kosong.");
+    const sep = url.includes("?") ? "&" : "?";
+    const res = await fetch(`${url}${sep}action=ping&_ts=${Date.now()}`, {
       method: "GET",
       cache: "no-store"
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
-    if (json.status === "error") throw new Error(json.message || "Respon error");
+    if (json.status === "error") throw new Error(json.message || "Respon server error");
     return json;
+  }
+
+  /* ==================== API PETUGAS ==================== */
+  function verifyLocalStaff(db, rawPhone, rawPin) {
+    const phone = normalizePhone(rawPhone);
+    const pin = String(rawPin || "").trim();
+    if (!phone) throw new Error("Nomor HP wajib diisi.");
+    if (!pin) throw new Error("PIN wajib diisi.");
+    const found = db.staff.find((s) => normalizePhone(s.phone) === phone);
+    if (!found) throw new Error("Nomor HP belum terdaftar. Hubungi Admin.");
+    if (String(found.status || "").toLowerCase() !== "aktif") throw new Error("Akun Anda sedang dinonaktifkan.");
+    if (String(found.pin || "").trim() !== pin) throw new Error("PIN salah.");
+    return found;
+  }
+
+  async function staffLogin(phone, pin) {
+    const normPhone = normalizePhone(phone);
+    const cleanPin = String(pin || "").trim();
+    const url = getActiveScriptUrl();
+
+    if (url) {
+      const data = await postGas({ action: "staffLogin", phone: normPhone, pin: cleanPin });
+      return {
+        mode: "sheets",
+        staff: data.staff,
+        settings: normalizeSettings(data.settings),
+        records: Array.isArray(data.records) ? data.records : [],
+        activities: Array.isArray(data.activities) ? data.activities : []
+      };
+    }
+
+    const db = readLocalDB();
+    const found = verifyLocalStaff(db, normPhone, cleanPin);
+    const nameLower = found.name.toLowerCase();
+    const records = db.records.filter((r) =>
+      r.phone ? normalizePhone(r.phone) === normPhone : String(r.name || "").toLowerCase() === nameLower
+    );
+    const activities = db.activities.filter((a) =>
+      a.phone ? normalizePhone(a.phone) === normPhone : String(a.name || "").toLowerCase() === nameLower
+    );
+    return {
+      mode: "local",
+      staff: { id: found.id, name: found.name, phone: found.phone, area: found.area, status: found.status },
+      settings: db.settings,
+      records,
+      activities
+    };
+  }
+
+  async function staffAddRecord(phone, pin, record) {
+    const normPhone = normalizePhone(phone);
+    const url = getActiveScriptUrl();
+    const newRec = Object.assign({
+      id: generateId("PRS"),
+      date: getLocalISODate(),
+      time: getLocalTimeString(),
+      status: "Masuk",
+      lat: 0,
+      lng: 0,
+      distance: 0,
+      note: "",
+      isSimulated: false,
+      phone: normPhone
+    }, record);
+
+    if (url) {
+      const res = await postGas({ action: "staffAddRecord", phone: normPhone, pin, record: newRec });
+      return { mode: "sheets", record: res.record || newRec };
+    }
+
+    const db = readLocalDB();
+    const found = verifyLocalStaff(db, normPhone, pin);
+    newRec.name = found.name;
+    newRec.phone = found.phone;
+    db.records.unshift(newRec);
+    writeLocalDB({ records: db.records });
+    return { mode: "local", record: newRec };
+  }
+
+  async function staffAddActivity(phone, pin, activity) {
+    const normPhone = normalizePhone(phone);
+    const url = getActiveScriptUrl();
+    const newAct = Object.assign({
+      id: generateId("ACT"),
+      date: getLocalISODate(),
+      time: getLocalTimeString(),
+      phone: normPhone,
+      area: "",
+      task: "",
+      status: "Selesai",
+      note: ""
+    }, activity);
+
+    if (url) {
+      const res = await postGas({ action: "staffAddActivity", phone: normPhone, pin, activity: newAct });
+      return { mode: "sheets", activity: res.activity || newAct };
+    }
+
+    const db = readLocalDB();
+    const found = verifyLocalStaff(db, normPhone, pin);
+    newAct.name = found.name;
+    newAct.phone = found.phone;
+    db.activities.unshift(newAct);
+    writeLocalDB({ activities: db.activities });
+    return { mode: "local", activity: newAct };
+  }
+
+  async function staffDeleteActivity(phone, pin, id) {
+    const normPhone = normalizePhone(phone);
+    const url = getActiveScriptUrl();
+
+    if (url) {
+      await postGas({ action: "staffDeleteActivity", phone: normPhone, pin, id });
+      return { mode: "sheets", id };
+    }
+
+    const db = readLocalDB();
+    verifyLocalStaff(db, normPhone, pin);
+    db.activities = db.activities.filter((a) => String(a.id) !== String(id));
+    writeLocalDB({ activities: db.activities });
+    return { mode: "local", id };
+  }
+
+  async function staffChangePin(phone, oldPin, newPin) {
+    const normPhone = normalizePhone(phone);
+    const cleanNew = String(newPin || "").trim();
+    if (!/^[A-Za-z0-9]{4,8}$/.test(cleanNew)) {
+      throw new Error("PIN baru harus 4 sampai 8 huruf/angka tanpa spasi.");
+    }
+    const url = getActiveScriptUrl();
+
+    if (url) {
+      await postGas({ action: "staffChangePin", phone: normPhone, oldPin, newPin: cleanNew });
+      return { mode: "sheets" };
+    }
+
+    const db = readLocalDB();
+    const found = verifyLocalStaff(db, normPhone, oldPin);
+    found.pin = cleanNew;
+    writeLocalDB({ staff: db.staff });
+    return { mode: "local" };
+  }
+
+  /* ==================== API ADMIN ==================== */
+  function verifyLocalAdmin(db, adminPin) {
+    if (String(adminPin || "").trim() !== String(db.settings.adminPin || "1234").trim()) {
+      throw new Error("PIN Admin salah.");
+    }
+  }
+
+  async function adminGetAll(adminPin) {
+    const url = getActiveScriptUrl();
+    if (url) {
+      const data = await postGas({ action: "adminGetAll", adminPin });
+      return {
+        mode: "sheets",
+        records: Array.isArray(data.records) ? data.records : [],
+        staff: Array.isArray(data.staff) ? data.staff : [],
+        activities: Array.isArray(data.activities) ? data.activities : [],
+        settings: normalizeSettings(data.settings)
+      };
+    }
+
+    const db = readLocalDB();
+    verifyLocalAdmin(db, adminPin);
+    return { mode: "local", ...db };
+  }
+
+  async function adminAddRecord(adminPin, record) {
+    const url = getActiveScriptUrl();
+    const rec = Object.assign({ id: generateId("PRS") }, record);
+    if (url) {
+      const res = await postGas({ action: "adminAddRecord", adminPin, record: rec });
+      return { mode: "sheets", record: res.record || rec };
+    }
+    const db = readLocalDB();
+    verifyLocalAdmin(db, adminPin);
+    db.records.unshift(rec);
+    writeLocalDB({ records: db.records });
+    return { mode: "local", record: rec };
+  }
+
+  async function adminUpdateRecord(adminPin, record) {
+    const url = getActiveScriptUrl();
+    if (url) {
+      const res = await postGas({ action: "adminUpdateRecord", adminPin, record });
+      return { mode: "sheets", record: res.record || record };
+    }
+    const db = readLocalDB();
+    verifyLocalAdmin(db, adminPin);
+    const idx = db.records.findIndex((r) => String(r.id) === String(record.id));
+    if (idx !== -1) db.records[idx] = record;
+    else db.records.unshift(record);
+    writeLocalDB({ records: db.records });
+    return { mode: "local", record };
+  }
+
+  async function adminDeleteRecord(adminPin, id) {
+    const url = getActiveScriptUrl();
+    if (url) {
+      await postGas({ action: "adminDeleteRecord", adminPin, id });
+      return { mode: "sheets", id };
+    }
+    const db = readLocalDB();
+    verifyLocalAdmin(db, adminPin);
+    db.records = db.records.filter((r) => String(r.id) !== String(id));
+    writeLocalDB({ records: db.records });
+    return { mode: "local", id };
+  }
+
+  async function adminDeleteActivity(adminPin, id) {
+    const url = getActiveScriptUrl();
+    if (url) {
+      await postGas({ action: "adminDeleteActivity", adminPin, id });
+      return { mode: "sheets", id };
+    }
+    const db = readLocalDB();
+    verifyLocalAdmin(db, adminPin);
+    db.activities = db.activities.filter((a) => String(a.id) !== String(id));
+    writeLocalDB({ activities: db.activities });
+    return { mode: "local", id };
+  }
+
+  async function adminSaveStaff(adminPin, staffMember) {
+    const url = getActiveScriptUrl();
+    const clean = {
+      id: String(staffMember.id || "").trim() || generateId("STF"),
+      name: String(staffMember.name || "").trim(),
+      phone: normalizePhone(staffMember.phone || ""),
+      pin: String(staffMember.pin || "1234").trim(),
+      area: String(staffMember.area || "").trim(),
+      status: staffMember.status === "Nonaktif" ? "Nonaktif" : "Aktif"
+    };
+    if (!clean.name) throw new Error("Nama petugas wajib diisi.");
+    if (!clean.phone || clean.phone.length < 8) throw new Error("Nomor HP minimal 8 digit.");
+    if (!/^[A-Za-z0-9]{4,8}$/.test(clean.pin)) throw new Error("PIN harus 4 sampai 8 huruf/angka tanpa spasi.");
+
+    if (url) {
+      const res = await postGas({ action: "adminSaveStaff", adminPin, staffMember: clean });
+      return { mode: "sheets", staffMember: res.staffMember || clean, staff: res.staff };
+    }
+
+    const db = readLocalDB();
+    verifyLocalAdmin(db, adminPin);
+    const dup = db.staff.find((s) => normalizePhone(s.phone) === clean.phone && String(s.id) !== String(clean.id));
+    if (dup) throw new Error(`Nomor HP ${clean.phone} sudah dipakai oleh ${dup.name}.`);
+
+    const idx = db.staff.findIndex((s) => String(s.id) === String(clean.id));
+    if (idx !== -1) db.staff[idx] = clean;
+    else db.staff.push(clean);
+    writeLocalDB({ staff: db.staff });
+    return { mode: "local", staffMember: clean, staff: db.staff };
+  }
+
+  async function adminDeleteStaff(adminPin, id) {
+    const url = getActiveScriptUrl();
+    if (url) {
+      await postGas({ action: "adminDeleteStaff", adminPin, id });
+      return { mode: "sheets", id };
+    }
+    const db = readLocalDB();
+    verifyLocalAdmin(db, adminPin);
+    db.staff = db.staff.filter((s) => String(s.id) !== String(id));
+    writeLocalDB({ staff: db.staff });
+    return { mode: "local", id };
+  }
+
+  async function adminSaveSettings(adminPin, settingsObj) {
+    const normalized = normalizeSettings(settingsObj);
+    const url = getActiveScriptUrl();
+    if (url) {
+      const res = await postGas({ action: "adminSaveSettings", adminPin, settings: normalized });
+      return { mode: "sheets", settings: normalizeSettings(res.settings || normalized) };
+    }
+    const db = readLocalDB();
+    verifyLocalAdmin(db, adminPin);
+    writeLocalDB({ settings: normalized });
+    return { mode: "local", settings: normalized };
   }
 
   return {
@@ -342,22 +565,34 @@ window.PresensiCore = (function () {
     setLocalScriptUrl,
     getActiveScriptUrl,
     getUrlSource,
+    normalizePhone,
+    formatPhoneDisplay,
     getLocalISODate,
+    getCurrentMonthKey,
     getLocalTimeString,
     formatDateIndonesian,
+    formatMonthIndonesian,
     escapeHtml,
     calculateDistance,
     formatDistance,
     generateId,
     normalizeSettings,
-    readLocalState,
-    writeLocalState,
-    loadAllData,
-    addRecord,
-    updateRecord,
-    deleteRecord,
-    saveStaffList,
-    saveSettings,
-    testConnection
+    saveStaffSession,
+    getStaffSession,
+    clearStaffSession,
+    pingServer,
+    staffLogin,
+    staffAddRecord,
+    staffAddActivity,
+    staffDeleteActivity,
+    staffChangePin,
+    adminGetAll,
+    adminAddRecord,
+    adminUpdateRecord,
+    adminDeleteRecord,
+    adminDeleteActivity,
+    adminSaveStaff,
+    adminDeleteStaff,
+    adminSaveSettings
   };
 })();
