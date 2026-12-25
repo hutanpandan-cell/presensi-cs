@@ -1,10 +1,10 @@
 /**
  * =====================================================================
- * KONFIGURASI UTAMA v2 — PRESENSI & DASHBOARD CLEANING SERVICE
+ * KONFIGURASI UTAMA v3 — PRESENSI, DASHBOARD & FOTO AKTIVITAS CS
  * =====================================================================
  * File ini dibaca bersama oleh:
- *  - index.html (Login & Dashboard Petugas)
- *  - admin.html (Panel Admin)
+ *  - index.html (Login & Dashboard Petugas + Upload Foto Aktivitas)
+ *  - admin.html (Panel Admin + Preview Foto Aktivitas)
  *
  * CARA SAMBUNG KE GOOGLE SHEETS:
  * Tempel URL Web App Google Apps Script Anda (berakhiran /exec) di antara
@@ -20,7 +20,7 @@ const DEFAULT_SETTINGS = {
   officeName: "Kantor Pusat",
   officeLat: -8.650000,
   officeLng: 115.212629,
-  maxRadius: 1000, // meter (1000m = 1 Km)
+  maxRadius: 1000,
   adminPin: "1234",
   enableSimulation: true
 };
@@ -178,6 +178,48 @@ window.PresensiCore = (function () {
     return merged;
   }
 
+  /* ==================== KOMPRESI FOTO CLIENT-SIDE ==================== */
+  function compressImageFile(file, maxDimension = 1024, quality = 0.74) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type || !file.type.startsWith("image/")) {
+        reject(new Error("File harus berupa gambar (JPG/PNG/WEBP)."));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Gagal membaca file foto."));
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("Format gambar tidak didukung browser."));
+        img.onload = () => {
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDimension || h > maxDimension) {
+            if (w >= h) {
+              h = Math.round((h * maxDimension) / w);
+              w = maxDimension;
+            } else {
+              w = Math.round((w * maxDimension) / h);
+              h = maxDimension;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+
+          const dataUrl = canvas.toDataURL("image/jpeg", quality);
+          const approxKB = Math.max(1, Math.round((dataUrl.length * 3) / 4 / 1024));
+          resolve({ dataUrl, width: w, height: h, sizeKB: approxKB });
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   /* ==================== SESI PETUGAS ==================== */
   function saveStaffSession(phone, pin, remember) {
     const data = JSON.stringify({ phone: normalizePhone(phone), pin: String(pin).trim() });
@@ -237,7 +279,7 @@ window.PresensiCore = (function () {
         localStorage.setItem(KEYS.SETTINGS, JSON.stringify(normalizeSettings(partial.settings)));
       }
     } catch (e) {
-      console.error("Gagal menulis localStorage:", e);
+      throw new Error("Penyimpanan lokal penuh. Hubungkan Google Sheets agar foto disimpan ke Google Drive.");
     }
   }
 
@@ -257,7 +299,7 @@ window.PresensiCore = (function () {
     try {
       json = JSON.parse(text);
     } catch (e) {
-      throw new Error("Respon server bukan JSON yang valid. Pastikan Code.gs sudah di-deploy versi terbaru.");
+      throw new Error("Respon server bukan JSON yang valid. Pastikan Code.gs v3 sudah di-deploy sebagai versi baru.");
     }
     if (json.status === "error") {
       throw new Error(json.message || "Terjadi kesalahan di server Google Sheets.");
@@ -367,7 +409,8 @@ window.PresensiCore = (function () {
       area: "",
       task: "",
       status: "Selesai",
-      note: ""
+      note: "",
+      photoBase64: ""
     }, activity);
 
     if (url) {
@@ -377,11 +420,22 @@ window.PresensiCore = (function () {
 
     const db = readLocalDB();
     const found = verifyLocalStaff(db, normPhone, pin);
-    newAct.name = found.name;
-    newAct.phone = found.phone;
-    db.activities.unshift(newAct);
+    const localAct = {
+      id: newAct.id,
+      date: newAct.date,
+      time: newAct.time,
+      phone: found.phone,
+      name: found.name,
+      area: newAct.area,
+      task: newAct.task,
+      status: newAct.status,
+      note: newAct.note,
+      photoUrl: newAct.photoBase64 || "",
+      photoThumbUrl: newAct.photoBase64 || ""
+    };
+    db.activities.unshift(localAct);
     writeLocalDB({ activities: db.activities });
-    return { mode: "local", activity: newAct };
+    return { mode: "local", activity: localAct };
   }
 
   async function staffDeleteActivity(phone, pin, id) {
@@ -577,6 +631,7 @@ window.PresensiCore = (function () {
     formatDistance,
     generateId,
     normalizeSettings,
+    compressImageFile,
     saveStaffSession,
     getStaffSession,
     clearStaffSession,
