@@ -71,7 +71,6 @@
         </button>
       </form>
 
-      <!-- Info Demo (Hanya tampil jika Mode Lokal) -->
       <div id="local-demo-hint" class="hidden mt-5 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-1">
         <div class="font-bold">Mode Uji Coba Lokal Aktif</div>
         <div>Akun contoh: No HP <code class="font-bold">081200000001</code> • PIN <code class="font-bold">1234</code></div>
@@ -163,7 +162,6 @@
           </div>
 
           <form id="attendance-form" class="space-y-4" novalidate>
-            <!-- Masuk / Pulang -->
             <div class="grid grid-cols-2 gap-3">
               <button type="button" id="btn-status-masuk" class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl border-2 border-teal-600 bg-teal-50 text-teal-800 font-bold text-sm transition">
                 <i data-lucide="log-in" class="w-4 h-4"></i>
@@ -175,7 +173,6 @@
               </button>
             </div>
 
-            <!-- GPS Status Box -->
             <div id="gps-status-box" class="rounded-xl p-3.5 border bg-slate-50 border-slate-200 text-sm">
               <div class="flex items-center gap-2.5 text-slate-600">
                 <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-teal-600 shrink-0"></i>
@@ -191,7 +188,6 @@
               </a>
             </div>
 
-            <!-- Simulasi GPS (dikontrol Admin) -->
             <div id="simulation-panel" class="hidden pt-2 border-t border-slate-100">
               <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Mode Uji Coba (Simulasi GPS)</p>
               <div class="grid grid-cols-2 gap-2">
@@ -204,13 +200,11 @@
               </div>
             </div>
 
-            <!-- Catatan Opsional -->
             <div>
               <label for="note-input" class="block text-xs font-bold text-slate-600 mb-1">Catatan Presensi <span class="font-normal text-slate-400">(Opsional)</span></label>
               <input id="note-input" type="text" maxlength="120" placeholder="Contoh: Shift pagi siap bertugas" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none" />
             </div>
 
-            <!-- Submit -->
             <button id="btn-submit-attendance" type="submit" disabled class="w-full py-4 px-5 rounded-xl font-extrabold text-base tracking-wide text-white bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed shadow-md shadow-teal-600/20 disabled:shadow-none active:scale-[0.99] transition flex items-center justify-center gap-2">
               <i data-lucide="check-circle-2" class="w-5 h-5"></i>
               <span id="btn-submit-label">HADIR SEKARANG</span>
@@ -218,7 +212,7 @@
           </form>
         </div>
 
-        <!-- Ringkasan Cepat Bulan Ini di Beranda -->
+        <!-- Ringkasan Cepat Bulan Ini -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 flex items-center justify-between gap-3">
           <div>
             <div class="text-xs font-bold text-slate-500">Rekap Kehadiran Bulan Ini</div>
@@ -232,7 +226,7 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 2: AKTIVITAS HARIAN ==================== -->
+      <!-- ==================== TAB 2: AKTIVITAS HARIAN + UPLOAD FOTO ==================== -->
       <section id="panel-aktivitas" class="hidden space-y-4">
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-4">
           <div class="flex items-center gap-2">
@@ -279,9 +273,45 @@
               </div>
             </div>
 
-            <button id="btn-save-activity" type="submit" class="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
+            <!-- Upload Foto Bukti Aktivitas -->
+            <div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 p-3.5 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <i data-lucide="camera" class="w-4 h-4 text-teal-600"></i>
+                  <span>Foto Bukti Pekerjaan</span>
+                  <span class="font-normal text-slate-400">(Opsional)</span>
+                </span>
+                <span id="act-photo-meta" class="text-[11px] font-semibold text-emerald-700 hidden"></span>
+              </div>
+
+              <!-- Input Tersembunyi -->
+              <input id="act-photo-camera" type="file" accept="image/*" capture="environment" class="hidden" />
+              <input id="act-photo-gallery" type="file" accept="image/*" class="hidden" />
+
+              <!-- Tombol Kamera & Galeri -->
+              <div id="act-photo-buttons" class="grid grid-cols-2 gap-2">
+                <button type="button" id="btn-pick-camera" class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 text-xs font-bold transition">
+                  <i data-lucide="camera" class="w-4 h-4"></i>
+                  <span>Ambil Foto</span>
+                </button>
+                <button type="button" id="btn-pick-gallery" class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold transition">
+                  <i data-lucide="image" class="w-4 h-4"></i>
+                  <span>Pilih Galeri</span>
+                </button>
+              </div>
+
+              <!-- Preview Foto -->
+              <div id="act-photo-preview-wrap" class="hidden relative rounded-xl overflow-hidden border border-slate-200 bg-white">
+                <img id="act-photo-preview" src="" alt="Preview foto aktivitas" class="w-full max-h-52 object-cover" />
+                <button type="button" id="btn-remove-photo" title="Hapus Foto" class="absolute top-2 right-2 w-8 h-8 rounded-full bg-slate-900/75 hover:bg-rose-600 text-white flex items-center justify-center shadow transition">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <button id="btn-save-activity" type="submit" class="w-full py-3.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2">
               <i data-lucide="plus-circle" class="w-4 h-4"></i>
-              <span>Simpan Aktivitas Harian</span>
+              <span id="btn-save-activity-label">Simpan Aktivitas Harian</span>
             </button>
           </form>
         </div>
@@ -327,7 +357,6 @@
           </div>
         </div>
 
-        <!-- Riwayat Pribadi -->
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-3">
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-extrabold text-slate-900">Riwayat Presensi Pribadi</h3>
@@ -443,11 +472,38 @@
     </div>
   </div>
 
+  <!-- Modal Lightbox Preview Foto Aktivitas -->
+  <div id="photo-modal" class="fixed inset-0 z-50 hidden bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl animate-pop">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+        <div class="min-w-0">
+          <div id="pm-title" class="text-sm font-extrabold text-slate-900 truncate">Foto Aktivitas</div>
+          <div id="pm-sub" class="text-[11px] text-slate-500 truncate"></div>
+        </div>
+        <button id="btn-close-photo-modal" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="bg-slate-950 flex items-center justify-center max-h-[65vh] overflow-hidden">
+        <img id="pm-img" src="" alt="Foto bukti aktivitas" class="max-h-[65vh] w-auto object-contain" />
+      </div>
+      <div class="p-3.5 flex items-center justify-between gap-2 bg-slate-50">
+        <a id="pm-drive-link" href="#" target="_blank" rel="noopener" class="hidden inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 hover:underline">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+          <span>Buka Asli di Google Drive</span>
+        </a>
+        <button id="btn-close-photo-bottom" type="button" class="ml-auto px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const Core = window.PresensiCore;
 
     let state = {
-      session: null, // { phone, pin }
+      session: null,
       staff: null,
       settings: Core.DEFAULT_SETTINGS,
       records: [],
@@ -455,6 +511,7 @@
       mode: "local",
       activePanel: "presensi",
       selectedStatus: "Masuk",
+      pendingPhotoBase64: "",
       gps: { ready: false, valid: false, lat: null, lng: null, accuracy: null, distance: null, isSimulated: false },
       submittingAttendance: false
     };
@@ -529,7 +586,6 @@
 
       document.getElementById("simulation-panel").classList.toggle("hidden", !cfg.enableSimulation);
 
-      // Profile card
       document.getElementById("prof-name").textContent = st.name;
       document.getElementById("prof-phone").textContent = Core.formatPhoneDisplay(st.phone);
       document.getElementById("prof-area").textContent = st.area || "-";
@@ -564,14 +620,12 @@
       document.getElementById("recap-pulang").textContent = `${pulangRecs.length} kali`;
       document.getElementById("recap-acts").textContent = `${monthActs.length} tugas`;
 
-      // Ringkasan bulan berjalan di tab Presensi
       const currentMonth = Core.getCurrentMonthKey();
       const curRecs = state.records.filter((r) => String(r.date || "").startsWith(currentMonth) && r.status === "Masuk");
       const curActs = state.activities.filter((a) => String(a.date || "").startsWith(currentMonth));
       document.getElementById("home-month-days").textContent = new Set(curRecs.map((r) => r.date)).size;
       document.getElementById("home-month-acts").textContent = curActs.length;
 
-      // Daftar riwayat pribadi
       const badge = document.getElementById("history-count-badge");
       const list = document.getElementById("personal-history-list");
       badge.textContent = `${monthRecs.length} data`;
@@ -619,9 +673,16 @@
       list.innerHTML = items.map((a) => {
         const done = a.status === "Selesai";
         const badgeCls = done ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800";
+        const thumbSrc = a.photoThumbUrl || a.photoUrl || "";
+        const thumbHtml = thumbSrc
+          ? `<button type="button" onclick="openActivityPhoto('${Core.escapeHtml(a.id)}')" class="shrink-0 w-16 h-16 rounded-xl overflow-hidden border border-slate-200 bg-slate-200 hover:opacity-90 transition">
+               <img src="${Core.escapeHtml(thumbSrc)}" alt="Foto aktivitas" loading="lazy" class="w-full h-full object-cover" />
+             </button>`
+          : "";
         return `
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-start justify-between gap-3">
-            <div class="min-w-0">
+            ${thumbHtml}
+            <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-xs font-extrabold text-teal-800 bg-teal-50 border border-teal-100 px-2 py-0.5 rounded-md">${Core.escapeHtml(a.area)}</span>
                 <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${badgeCls}">${Core.escapeHtml(a.status)}</span>
@@ -647,6 +708,62 @@
       if (state.gps.ready) {
         evaluateCoordinates(state.gps.lat, state.gps.lng, state.gps.accuracy, state.gps.isSimulated);
       }
+    }
+
+    /* ==================== PHOTO UPLOAD HANDLER ==================== */
+    function clearPendingPhoto() {
+      state.pendingPhotoBase64 = "";
+      document.getElementById("act-photo-camera").value = "";
+      document.getElementById("act-photo-gallery").value = "";
+      document.getElementById("act-photo-preview").src = "";
+      document.getElementById("act-photo-preview-wrap").classList.add("hidden");
+      document.getElementById("act-photo-meta").classList.add("hidden");
+      document.getElementById("act-photo-buttons").classList.remove("hidden");
+    }
+
+    async function handlePhotoSelected(file) {
+      if (!file) return;
+      const metaEl = document.getElementById("act-photo-meta");
+      metaEl.textContent = "Memproses foto...";
+      metaEl.classList.remove("hidden");
+      try {
+        const maxDim = Core.getActiveScriptUrl() ? 1024 : 640;
+        const result = await Core.compressImageFile(file, maxDim, 0.74);
+        state.pendingPhotoBase64 = result.dataUrl;
+        document.getElementById("act-photo-preview").src = result.dataUrl;
+        document.getElementById("act-photo-preview-wrap").classList.remove("hidden");
+        document.getElementById("act-photo-buttons").classList.add("hidden");
+        metaEl.textContent = `Siap • ${result.sizeKB} KB`;
+        lucide.createIcons();
+      } catch (err) {
+        clearPendingPhoto();
+        showToast("Gagal memproses foto: " + err.message, "error");
+      }
+    }
+
+    window.openActivityPhoto = function (id) {
+      const act = state.activities.find((a) => String(a.id) === String(id));
+      if (!act) return;
+      const imgUrl = act.photoThumbUrl || act.photoUrl;
+      if (!imgUrl) return;
+      document.getElementById("pm-title").textContent = `${act.area} — ${act.task}`;
+      document.getElementById("pm-sub").textContent = `${Core.formatDateIndonesian(act.date)} • ${act.time}`;
+      document.getElementById("pm-img").src = imgUrl;
+
+      const driveLink = document.getElementById("pm-drive-link");
+      if (act.photoUrl && act.photoUrl.startsWith("http")) {
+        driveLink.href = act.photoUrl;
+        driveLink.classList.remove("hidden");
+      } else {
+        driveLink.classList.add("hidden");
+      }
+      document.getElementById("photo-modal").classList.remove("hidden");
+      lucide.createIcons();
+    };
+
+    function closePhotoModal() {
+      document.getElementById("photo-modal").classList.add("hidden");
+      document.getElementById("pm-img").src = "";
     }
 
     /* ==================== GPS ==================== */
@@ -840,6 +957,7 @@
 
     function logout() {
       Core.clearStaffSession();
+      clearPendingPhoto();
       state.session = null;
       state.staff = null;
       document.getElementById("login-pin").value = "";
@@ -965,7 +1083,23 @@
       document.getElementById("receipt-modal").classList.add("hidden");
     });
 
-    // Quick chips untuk Aktivitas
+    // Photo pickers & modal
+    document.getElementById("btn-pick-camera").addEventListener("click", () => {
+      document.getElementById("act-photo-camera").click();
+    });
+    document.getElementById("btn-pick-gallery").addEventListener("click", () => {
+      document.getElementById("act-photo-gallery").click();
+    });
+    document.getElementById("act-photo-camera").addEventListener("change", (e) => handlePhotoSelected(e.target.files[0]));
+    document.getElementById("act-photo-gallery").addEventListener("change", (e) => handlePhotoSelected(e.target.files[0]));
+    document.getElementById("btn-remove-photo").addEventListener("click", clearPendingPhoto);
+    document.getElementById("btn-close-photo-modal").addEventListener("click", closePhotoModal);
+    document.getElementById("btn-close-photo-bottom").addEventListener("click", closePhotoModal);
+    document.getElementById("photo-modal").addEventListener("click", (e) => {
+      if (e.target.id === "photo-modal") closePhotoModal();
+    });
+
+    // Quick chips
     document.querySelectorAll(".chip-area").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.getElementById("act-area").value = btn.dataset.fillArea;
@@ -977,7 +1111,7 @@
       });
     });
 
-    // Submit Aktivitas Harian
+    // Submit Aktivitas Harian (+ Foto)
     document.getElementById("activity-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const area = document.getElementById("act-area").value.trim();
@@ -987,7 +1121,10 @@
       if (!area || !task) return;
 
       const btn = document.getElementById("btn-save-activity");
+      const label = document.getElementById("btn-save-activity-label");
       btn.disabled = true;
+      label.textContent = state.pendingPhotoBase64 ? "Mengunggah foto & menyimpan..." : "Menyimpan aktivitas...";
+
       try {
         const now = new Date();
         const saved = await Core.staffAddActivity(state.session.phone, state.session.pin, {
@@ -997,12 +1134,14 @@
           area,
           task,
           status,
-          note
+          note,
+          photoBase64: state.pendingPhotoBase64
         });
         state.activities.unshift(saved.activity);
         document.getElementById("act-area").value = "";
         document.getElementById("act-task").value = "";
         document.getElementById("act-note").value = "";
+        clearPendingPhoto();
         document.getElementById("act-filter-date").value = Core.getLocalISODate();
         renderTodaySummary();
         renderRecapAndHistory();
@@ -1012,6 +1151,7 @@
         showToast("Gagal menyimpan aktivitas: " + err.message, "error");
       } finally {
         btn.disabled = false;
+        label.textContent = "Simpan Aktivitas Harian";
       }
     });
 
